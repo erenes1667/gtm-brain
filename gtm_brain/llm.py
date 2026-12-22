@@ -4,14 +4,19 @@ from pathlib import Path
 import yaml
 
 FAST = os.environ.get("GTM_MODEL_FAST", "claude-haiku-5-5")
-WRITER = os.environ.get("GTM_MODEL_WRITER", "claude-sonnet-5-5")
+WRITER = os.environ.get("GTM_MODEL_WRITER", "claude-sonnet-5-6")   # claude-sonnet-5-5 is the way back
 PRICING = Path(__file__).resolve().parent.parent / "pricing.yaml"
 
 
-# Haiku 5.5 and Sonnet 5.5 think by default and can spend the whole max_tokens on thinking, which
-# returns no text. These are short extraction and writing prompts, so thinking is turned off.
-# Sonnet 5.5 rejects {"type": "disabled"}; the API error says to send "between_tools".
-THINKING_OFF = {"claude-haiku-5-5": {"type": "disabled"}, "claude-sonnet-5-5": {"type": "between_tools"}}
+# What each model needs in the request. Haiku 5.5 and Sonnet 5.5 think by default and can spend the whole max_tokens on
+# thinking, which returns no text, so thinking is turned off for them (Sonnet 5.5 rejects {"type": "disabled"}; the API
+# error says to send "between_tools"). Sonnet 5.6 rejects between_tools and cannot be switched off, so it gets adaptive
+# thinking at effort low and 1,024 extra max_tokens for the thinking. An unknown model raises KeyError before a request.
+MODEL_SHAPE = {
+    "claude-haiku-5-5": {"extra": {"thinking": {"type": "disabled"}}, "headroom": 0},
+    "claude-sonnet-5-5": {"extra": {"thinking": {"type": "between_tools"}}, "headroom": 0},
+    "claude-sonnet-5-6": {"extra": {"thinking": {"type": "adaptive"}, "output_config": {"effort": "low"}}, "headroom": 1024},
+}
 
 
 class BudgetExceeded(RuntimeError):
@@ -72,10 +77,10 @@ class LLM:
         if ledger_total(self.ledger) >= self.budget:
             raise BudgetExceeded(f"spend cap {self.budget} USD reached")
         t0 = time.time()
-        extra = {"thinking": THINKING_OFF[model]} if model in THINKING_OFF else {}
+        shape = MODEL_SHAPE[model]
         r = self.client.messages.create(
-            model=model, max_tokens=max_tokens, system=system,
-            messages=[{"role": "user", "content": user}], **extra,
+            model=model, max_tokens=max_tokens + shape["headroom"], system=system,
+            messages=[{"role": "user", "content": user}], **shape["extra"],
         )
         secs = time.time() - t0
         tin, tout = r.usage.input_tokens, r.usage.output_tokens
