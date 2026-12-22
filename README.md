@@ -88,7 +88,7 @@ Costs are token counts times the assumed rates in `pricing.yaml`. Edit them to m
 
 - **Evidence gate in code.** The model must quote the page. Code checks the quote is verbatim. A Haiku checker then compares the line to the quote. Both reduce invented facts. Neither guarantees none: the live glossier.com line added "for makeup" beyond its quote and passed.
 - **Checker fails closed.** An unparseable verdict counts as a fail.
-- **Model split.** Haiku reads and judges. Sonnet writes. Thinking is `disabled` for Haiku. Sonnet 5.5 rejected `disabled`, so it is set to `between_tools` (the value the API error named). I believe unrestricted thinking is why the v1 Sonnet writer returned no text for 7 of 18 accounts; the run shows only the empty rows, so that cause is my reading.
+- **Model split.** Haiku reads and judges. Sonnet writes. Thinking is `disabled` for Haiku. Sonnet 5.5 rejected `disabled`, so it is set to `between_tools` (the value the API error named). Sonnet 5.6 (default since 22 Dec 2026) rejects `between_tools`, so it runs adaptive thinking at effort low with 1,024 extra tokens; see `MODEL_SHAPE` in `gtm_brain/llm.py`. I believe unrestricted thinking is why the v1 Sonnet writer returned no text for 7 of 18 accounts; the run shows only the empty rows, so that cause is my reading.
 - **Approval outside the model.** The hook and `export_sequence` both refuse to export without a yes in `approvals.csv`.
 - **Rules before LLM.** ICP rules live in `icp.yaml` and are unit tested. The LLM adds judgment and reasons.
 - **Polite fetching.** robots.txt, honest user agent, two pages per domain, cache, one retry on 429.
